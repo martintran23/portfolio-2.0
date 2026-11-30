@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { GithubRoomProvider } from "@/components/GithubRoomProvider";
 import { MailRoom } from "@/components/MailRoom";
 import { ProfileRoom } from "@/components/ProfileRoom";
 import { Shell } from "@/components/Shell";
@@ -14,14 +15,16 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     "";
 
   return (
-    <Shell
-      previews={{
-        profile: <ProfileRoom />,
-        work: <WorkRoom tab="overview" {...github} />,
-        mail: <MailRoom accessKey={accessKey} />,
-      }}
-    >
-      {children}
-    </Shell>
+    <GithubRoomProvider data={github}>
+      <Shell
+        previews={{
+          profile: <ProfileRoom />,
+          work: <WorkRoom tab="overview" {...github} />,
+          mail: <MailRoom accessKey={accessKey} />,
+        }}
+      >
+        {children}
+      </Shell>
+    </GithubRoomProvider>
   );
 }

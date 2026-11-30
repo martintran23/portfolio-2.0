@@ -1,9 +1,6 @@
-import { WorkRoom } from "@/components/WorkRoom";
-import { loadGithubRoom } from "@/lib/github";
-
+// The shell already shows Projects. A second copy here would wait on GitHub and remount the room.
 export const instant = false;
 
-export default async function WorkPage() {
-  const github = await loadGithubRoom();
-  return <WorkRoom tab="overview" {...github} />;
+export default function WorkPage() {
+  return null;
 }

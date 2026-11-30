@@ -1,18 +1,6 @@
-import { connection } from "next/server";
-import { MailRoom } from "@/components/MailRoom";
-
+// The shell already shows Mail. A second copy here would wait on the server and remount the room.
 export const instant = false;
 
-export default async function MailPage() {
-  await connection();
-
-  return (
-    <MailRoom
-      accessKey={
-        process.env.WEB3FORMS_ACCESS_KEY ??
-        process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY ??
-        ""
-      }
-    />
-  );
+export default function MailPage() {
+  return null;
 }
