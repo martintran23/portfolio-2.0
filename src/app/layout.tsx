@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { Intro } from "@/components/Intro";
+import { liteGraphicsScript } from "@/lib/liteGraphics";
 import "./globals.css";
 
 const geist = Geist({
@@ -19,8 +20,9 @@ export const instant = false;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={geist.variable}>
+    <html lang="en" className={geist.variable} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: liteGraphicsScript }} />
         <Intro>
           <AppShell>{children}</AppShell>
         </Intro>

@@ -81,6 +81,10 @@ body {
 }
 
 .room-face {
+  transition: opacity 520ms ease;
+}
+
+html[data-graphics="full"] .room-face {
   transition:
     filter 520ms ease,
     opacity 520ms ease;
@@ -93,8 +97,38 @@ body {
 
 .room-panel[data-offset="-1"] .room-face,
 .room-panel[data-offset="1"] .room-face {
-  filter: blur(4px) saturate(0.85);
   opacity: 0.82;
+}
+
+html[data-graphics="full"] .room-panel[data-offset="-1"] .room-face,
+html[data-graphics="full"] .room-panel[data-offset="1"] .room-face {
+  filter: blur(4px) saturate(0.85);
+}
+
+html[data-graphics="lite"] .room-stage {
+  perspective: none;
+}
+
+html[data-graphics="lite"] .room-panel[data-offset="-1"] {
+  transform: translateX(calc(-50% - 88%)) scale(0.96);
+}
+
+html[data-graphics="lite"] .room-panel[data-offset="1"] {
+  transform: translateX(calc(-50% + 88%)) scale(0.96);
+}
+
+@media (max-width: 639px) {
+  html[data-graphics="lite"] .room-panel[data-offset="-1"] {
+    transform: translateX(-162%);
+  }
+
+  html[data-graphics="lite"] .room-panel[data-offset="1"] {
+    transform: translateX(62%);
+  }
+}
+
+html[data-graphics="full"] .stage-glow {
+  filter: blur(64px);
 }
 
 @media (prefers-reduced-motion: reduce) {
