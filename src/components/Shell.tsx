@@ -5,6 +5,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { getRoomIndex, rooms, visualRoomOffset } from "@/lib/rooms";
 
+const slideMs = 520;
+
+function normalizedPath(pathname: string) {
+  return pathname.replace(/\/$/, "") || "/";
+}
+
+function routeShowsPage(pathname: string) {
+  const path = normalizedPath(pathname);
+  return path !== "/" && path !== "/work" && path !== "/mail";
+}
+
 function startsInHorizontalScroller(target: EventTarget | null) {
   if (!(target instanceof Element)) return false;
   let node: Element | null = target;
@@ -29,6 +40,40 @@ const roomTone: Record<(typeof rooms)[number]["id"], string> = {
   mail: "bg-gm-canvas text-gm-text",
 };
 
+function RoomFace({
+  active,
+  tone,
+  showPage,
+  preview,
+  page,
+}: {
+  active: boolean;
+  tone: string;
+  showPage: boolean;
+  preview: ReactNode;
+  page: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (node) node.scrollTop = 0;
+  }, [showPage]);
+
+  return (
+    <div
+      ref={ref}
+      inert={active ? undefined : true}
+      className={`room-face h-full min-w-0 overflow-x-hidden overflow-y-auto rounded-xl shadow-[0_24px_80px_rgba(32,36,48,0.18)] ${tone}`}
+    >
+      <div hidden={showPage} className="min-h-full">
+        {preview}
+      </div>
+      {showPage ? page : null}
+    </div>
+  );
+}
+
 export function Shell({
   children,
   previews,
@@ -40,12 +85,19 @@ export function Shell({
   const router = useRouter();
   const routeIndex = getRoomIndex(pathname);
   const [displayIndex, setDisplayIndex] = useState(routeIndex);
+  const [contentPath, setContentPath] = useState(pathname);
   const intendedIndex = useRef(routeIndex);
+  const settleAt = useRef(0);
   const index = displayIndex;
   const room = rooms[index];
   const startX = useRef<number | null>(null);
   const startY = useRef<number | null>(null);
   const swipeBlocked = useRef(false);
+
+  const markSlide = useCallback(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    settleAt.current = performance.now() + (reduce ? 0 : slideMs);
+  }, []);
 
   useEffect(() => {
     if (routeIndex === intendedIndex.current) {
@@ -53,15 +105,32 @@ export function Shell({
       return;
     }
 
+    markSlide();
     intendedIndex.current = routeIndex;
     setDisplayIndex(routeIndex);
-  }, [routeIndex]);
+  }, [routeIndex, markSlide]);
 
-  const showRoom = useCallback((nextIndex: number) => {
-    if (nextIndex < 0 || nextIndex >= rooms.length) return;
-    intendedIndex.current = nextIndex;
-    setDisplayIndex(nextIndex);
-  }, []);
+  useEffect(() => {
+    if (normalizedPath(contentPath) === normalizedPath(pathname)) return;
+    const sameRoom = getRoomIndex(contentPath) === getRoomIndex(pathname);
+    if (sameRoom) {
+      setContentPath(pathname);
+      return;
+    }
+    const wait = Math.max(0, settleAt.current - performance.now());
+    const timer = window.setTimeout(() => setContentPath(pathname), wait);
+    return () => window.clearTimeout(timer);
+  }, [pathname, contentPath]);
+
+  const showRoom = useCallback(
+    (nextIndex: number) => {
+      if (nextIndex < 0 || nextIndex >= rooms.length) return;
+      if (nextIndex !== intendedIndex.current) markSlide();
+      intendedIndex.current = nextIndex;
+      setDisplayIndex(nextIndex);
+    },
+    [markSlide],
+  );
 
   const goTo = useCallback(
     (nextIndex: number) => {
@@ -181,13 +250,14 @@ export function Shell({
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
       >
-        <div className="pointer-events-none absolute inset-0 bg-[#f3f5f8] blur-3xl" />
+        <div className="stage-glow pointer-events-none absolute inset-0 bg-[#f3f5f8]" />
 
         <div className="room-stage absolute inset-0">
           {rooms.map((item, itemIndex) => {
             const offset = visualRoomOffset(itemIndex, index);
             const active = offset === 0;
-            const routeReady = itemIndex === routeIndex;
+            const showPage =
+              routeShowsPage(contentPath) && itemIndex === getRoomIndex(contentPath);
 
             return (
               <section
@@ -198,14 +268,13 @@ export function Shell({
                   active ? "z-20" : "z-10"
                 }`}
               >
-                <div
-                  inert={active ? undefined : true}
-                  className={`room-face h-full min-w-0 overflow-x-hidden overflow-y-auto rounded-xl shadow-[0_24px_80px_rgba(32,36,48,0.18)] ${
-                    roomTone[item.id]
-                  }`}
-                >
-                  {active && routeReady ? children : previews[item.id]}
-                </div>
+                <RoomFace
+                  active={active}
+                  tone={roomTone[item.id]}
+                  showPage={showPage}
+                  preview={previews[item.id]}
+                  page={children}
+                />
                 {active ? null : (
                   <Link
                     href={item.href}

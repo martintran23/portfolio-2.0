@@ -1,9 +1,9 @@
+"use client";
+
+import { useGithubRoom } from "@/components/GithubRoomProvider";
 import { WorkRoom } from "@/components/WorkRoom";
-import { loadGithubRoom } from "@/lib/github";
 
-export const instant = false;
-
-export default async function WorkRepositoriesPage() {
-  const github = await loadGithubRoom();
+export default function WorkRepositoriesPage() {
+  const github = useGithubRoom();
   return <WorkRoom tab="repositories" {...github} />;
 }

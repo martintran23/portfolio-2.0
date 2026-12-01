@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { liteGraphics } from "@/lib/liteGraphics";
 
 const skyVertex = `
 attribute vec2 aClip;
@@ -346,24 +347,8 @@ function terrainHeight(x: number, z: number) {
 
 type GrassMesh = { data: Float32Array; count: number };
 
-type NavigatorHints = Navigator & {
-  deviceMemory?: number;
-  connection?: { saveData?: boolean };
-};
-
 let grassCache: GrassMesh | null = null;
 let grassBuild: Promise<GrassMesh> | null = null;
-
-function lightMeadow() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
-  const hints = navigator as NavigatorHints;
-  if (hints.connection?.saveData) return true;
-  if (typeof hints.deviceMemory === "number" && hints.deviceMemory > 0 && hints.deviceMemory <= 4) {
-    return true;
-  }
-  const cores = navigator.hardwareConcurrency;
-  return cores > 0 && cores <= 4;
-}
 
 function yieldFrame() {
   return new Promise<void>((resolve) => {
@@ -478,7 +463,7 @@ async function buildGrassAsync(light: boolean): Promise<GrassMesh> {
 }
 
 export function prefetchIntroGrass() {
-  const light = lightMeadow();
+  const light = liteGraphics();
   if (grassCache) return Promise.resolve(grassCache);
   if (grassBuild) return grassBuild;
   grassBuild = buildGrassAsync(light).then((mesh) => {
@@ -500,7 +485,7 @@ export function IntroDesktopBackground() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const light = lightMeadow();
+    const light = liteGraphics();
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: !light,
