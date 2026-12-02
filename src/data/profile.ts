@@ -37,7 +37,7 @@ export const profile = {
       "B.S. Computer Science, Concentration in Artificial Intelligence and Machine Learning",
     school: "Cal State University, Fullerton",
     logoHref: "/csuf-logo.png",
-    dates: "Expected Dec 2027",
+    dates: "Expected May 2027",
   },
   skills: [
     {
