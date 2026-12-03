@@ -3,6 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { liteGraphics } from "@/lib/liteGraphics";
 
+// Set true to preview the December snow in another month.
+const snowPreview = false;
+
+function holidaySnow() {
+  if (snowPreview) return true;
+  return new Date().getMonth() === 11;
+}
+
 const skyVertex = `
 attribute vec2 aClip;
 varying vec2 vUv;
@@ -212,6 +220,49 @@ void main() {
   gl_FragColor = vec4(srgb(color), 1.0);
 }
 `;
+
+const snowVertex = `
+attribute vec4 aFlake;
+uniform float uTime;
+void main() {
+  float speed = 0.045 + aFlake.w * 0.05;
+  float fall = fract(aFlake.y + uTime * speed);
+  float y = mix(1.12, -1.12, fall);
+  float sway = sin(uTime * 0.35 + aFlake.y * 6.28318) * (0.012 + aFlake.w * 0.028);
+  gl_Position = vec4(aFlake.x + sway, y, 0.0, 1.0);
+  gl_PointSize = aFlake.z;
+}
+`;
+
+const snowFragment = `
+precision mediump float;
+void main() {
+  float dist = length(gl_PointCoord - vec2(0.5));
+  if (dist > 0.5) discard;
+  float alpha = smoothstep(0.5, 0.12, dist) * 0.55;
+  gl_FragColor = vec4(1.0, 1.0, 1.0, alpha);
+}
+`;
+
+function buildSnow() {
+  const count = 240;
+  const data = new Float32Array(count * 4);
+  let t = 19;
+  const rnd = () => {
+    t += 0x6d2b79f5;
+    let n = Math.imul(t ^ (t >>> 15), 1 | t);
+    n ^= n + Math.imul(n ^ (n >>> 7), 61 | n);
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < count; i += 1) {
+    const cursor = i * 4;
+    data[cursor] = rnd() * 2.3 - 1.15;
+    data[cursor + 1] = rnd();
+    data[cursor + 2] = 1.6 + rnd() * 2.2;
+    data[cursor + 3] = rnd();
+  }
+  return data;
+}
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
@@ -486,6 +537,7 @@ export function IntroDesktopBackground() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const light = liteGraphics();
+    const snowOn = holidaySnow() && !light;
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: !light,
@@ -496,10 +548,12 @@ export function IntroDesktopBackground() {
     let sky: WebGLProgram | null = null;
     let land: WebGLProgram | null = null;
     let grass: WebGLProgram | null = null;
+    let snow: WebGLProgram | null = null;
     try {
       sky = program(gl, skyVertex, skyFragment);
       land = program(gl, landVertex, landFragment);
       grass = program(gl, grassVertex, grassFragment);
+      if (snowOn) snow = program(gl, snowVertex, snowFragment);
     } catch (error) {
       console.error(error);
     }
@@ -509,6 +563,17 @@ export function IntroDesktopBackground() {
     const viewProj = gl.getUniformLocation(land, "uViewProj");
     const grassView = grass ? gl.getUniformLocation(grass, "uViewProj") : null;
     const grassTime = grass ? gl.getUniformLocation(grass, "uTime") : null;
+    const snowTime = snow ? gl.getUniformLocation(snow, "uTime") : null;
+
+    let snowBuffer: WebGLBuffer | null = null;
+    let snowCount = 0;
+    if (snow) {
+      snowBuffer = gl.createBuffer();
+      const flakes = buildSnow();
+      snowCount = flakes.length / 4;
+      gl.bindBuffer(gl.ARRAY_BUFFER, snowBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, flakes, gl.STATIC_DRAW);
+    }
 
     const clip = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, clip);
@@ -602,6 +667,20 @@ export function IntroDesktopBackground() {
         gl.vertexAttribPointer(tint, 3, gl.FLOAT, false, stride, 16);
         gl.drawArrays(gl.TRIANGLES, 0, blades.count);
       }
+
+      if (snow && snowBuffer && snowTime) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(snow);
+        gl.uniform1f(snowTime, time);
+        gl.bindBuffer(gl.ARRAY_BUFFER, snowBuffer);
+        const flake = gl.getAttribLocation(snow, "aFlake");
+        gl.enableVertexAttribArray(flake);
+        gl.vertexAttribPointer(flake, 4, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.POINTS, 0, snowCount);
+        gl.disable(gl.BLEND);
+      }
     };
 
     const frame = (now: number) => {
@@ -645,10 +724,12 @@ export function IntroDesktopBackground() {
       gl.deleteProgram(sky);
       gl.deleteProgram(land);
       if (grass) gl.deleteProgram(grass);
+      if (snow) gl.deleteProgram(snow);
       gl.deleteBuffer(clip);
       gl.deleteBuffer(gridBuffer);
       gl.deleteBuffer(indexBuffer);
       if (grassBuffer) gl.deleteBuffer(grassBuffer);
+      if (snowBuffer) gl.deleteBuffer(snowBuffer);
     };
   }, []);
 
